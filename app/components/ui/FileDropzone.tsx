@@ -1,6 +1,10 @@
 'use client'
 
 import { useRef, useState, type DragEvent, type ChangeEvent } from 'react'
+import { Upload } from 'lucide-react'
+import { Card } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 interface FileDropzoneProps {
   accept: string
@@ -45,7 +49,7 @@ export default function FileDropzone({
   }
 
   return (
-    <div
+    <Card
       role="button"
       tabIndex={0}
       aria-label={label}
@@ -56,35 +60,32 @@ export default function FileDropzone({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={[
-        'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-6 py-8 text-center transition-colors select-none',
+      className={cn(
+        'cursor-pointer select-none border-2 border-dashed transition-colors',
+        'flex flex-col items-center justify-center gap-3 px-6 py-8 text-center',
         isDragging
-          ? 'border-blue-500 bg-blue-50 text-blue-700'
-          : 'border-gray-300 bg-gray-50 text-gray-500 hover:border-gray-400 hover:bg-gray-100',
+          ? 'border-primary bg-primary/5 text-primary'
+          : 'border-border bg-muted/30 text-muted-foreground hover:border-primary/50 hover:bg-muted/50',
         className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      )}
     >
-      {/* Upload icon */}
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        className="h-8 w-8 shrink-0 opacity-60"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        strokeWidth={1.5}
+      <Upload
+        className={cn('size-8 shrink-0 opacity-60', isDragging && 'opacity-100')}
         aria-hidden="true"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"
-        />
-      </svg>
+      />
 
       <span className="text-sm font-medium">{label}</span>
-      <span className="text-xs opacity-60">or click to browse</span>
+
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="pointer-events-none"
+        tabIndex={-1}
+        aria-hidden="true"
+      >
+        Click to browse
+      </Button>
 
       <input
         ref={inputRef}
@@ -95,6 +96,6 @@ export default function FileDropzone({
         className="sr-only"
         tabIndex={-1}
       />
-    </div>
+    </Card>
   )
 }

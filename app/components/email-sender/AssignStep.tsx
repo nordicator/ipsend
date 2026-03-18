@@ -3,6 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAppState } from '@/app/lib/state'
 import type { Assignment, Student } from '@/app/lib/types'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { FileText, X } from 'lucide-react'
 
 function StudentBadge({
   student,
@@ -12,18 +18,18 @@ function StudentBadge({
   onRemove: () => void
 }) {
   return (
-    <div className="flex items-center gap-1.5 rounded-full bg-blue-50 pl-3 pr-1.5 py-1">
-      <span className="text-xs font-medium text-blue-800">{student.name}</span>
-      <button
+    <div className="flex items-center gap-1.5 rounded-full bg-primary/10 pl-3 pr-1.5 py-1">
+      <span className="text-xs font-medium text-primary">{student.name}</span>
+      <Button
         type="button"
+        variant="ghost"
+        size="icon"
         onClick={onRemove}
-        className="rounded-full p-0.5 text-blue-400 transition hover:bg-blue-200 hover:text-blue-700"
         aria-label={`Remove ${student.name}`}
+        className="h-5 w-5 rounded-full text-primary/60 hover:bg-primary/20 hover:text-primary"
       >
-        <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-        </svg>
-      </button>
+        <X className="h-3 w-3" />
+      </Button>
     </div>
   )
 }
@@ -65,11 +71,10 @@ function StudentSelector({
 
   return (
     <div ref={containerRef} className="relative">
-      <input
+      <Input
         type="text"
         value={query}
         placeholder="Search students by name or email…"
-        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
         onChange={(e) => {
           setQuery(e.target.value)
           setOpen(true)
@@ -77,26 +82,26 @@ function StudentSelector({
         onFocus={() => setOpen(true)}
       />
       {open && filtered.length > 0 && (
-        <ul className="absolute z-10 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+        <ul className="absolute z-10 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-border bg-background py-1 shadow-lg">
           {filtered.map((s) => (
             <li key={s.email}>
               <button
                 type="button"
-                className="flex w-full flex-col px-3 py-2 text-left transition hover:bg-blue-50"
+                className="flex w-full flex-col px-3 py-2 text-left transition hover:bg-accent"
                 onMouseDown={(e) => {
                   e.preventDefault()
                   handleSelect(s)
                 }}
               >
-                <span className="text-sm font-medium text-gray-800">{s.name}</span>
-                <span className="text-xs text-gray-500">{s.email}</span>
+                <span className="text-sm font-medium">{s.name}</span>
+                <span className="text-xs text-muted-foreground">{s.email}</span>
               </button>
             </li>
           ))}
         </ul>
       )}
       {open && query.length > 0 && filtered.length === 0 && (
-        <div className="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm text-gray-500 shadow-lg">
+        <div className="absolute z-10 mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-muted-foreground shadow-lg">
           No matching students
         </div>
       )}
@@ -107,16 +112,13 @@ function StudentSelector({
 export default function AssignStep() {
   const { students, pdfs, assignments, setAssignments, setStep } = useAppState()
 
-  // Initialize local assignments from state (for resume support)
   const [localAssignments, setLocalAssignments] = useState<Assignment[]>(() => {
-    // Ensure every PDF has an entry
     return pdfs.map((pdf) => {
       const existing = assignments.find((a) => a.pdfId === pdf.id)
       return existing ?? { pdfId: pdf.id, students: [] }
     })
   })
 
-  // Sync local assignments up to global state on every change
   useEffect(() => {
     setAssignments(localAssignments)
   }, [localAssignments, setAssignments])
@@ -169,35 +171,30 @@ export default function AssignStep() {
         const assignedEmails = new Set(assignment.students.map((s) => s.studentEmail))
 
         return (
-          <section key={pdf.id} className="rounded-xl border border-gray-200 bg-white shadow-sm">
-            {/* Card header */}
-            <div className="flex items-center gap-3 border-b border-gray-100 px-6 py-4">
-              <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-red-100">
-                <svg className="h-4 w-4 text-red-600" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z" />
-                </svg>
+          <Card key={pdf.id}>
+            <CardHeader className="border-b pb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-100">
+                  <FileText className="h-4 w-4 text-red-600" />
+                </div>
+                <CardTitle className="flex-1 truncate text-sm">{pdf.filename}</CardTitle>
+                <Badge variant="secondary">{assignment.students.length} assigned</Badge>
               </div>
-              <h3 className="flex-1 truncate text-sm font-semibold text-gray-900">{pdf.filename}</h3>
-              <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600">
-                {assignment.students.length} assigned
-              </span>
-            </div>
+            </CardHeader>
 
-            <div className="p-6 space-y-4">
-              {/* Student selector */}
+            <CardContent className="space-y-4 pt-4">
               <StudentSelector
                 students={students}
                 assignedEmails={assignedEmails}
                 onAdd={(student) => addStudent(pdf.id, student)}
               />
 
-              {/* Assigned students */}
               {assignment.students.length > 0 ? (
                 <ul className="space-y-3">
                   {assignment.students.map((sa) => {
                     const student = studentByEmail.get(sa.studentEmail)
                     return (
-                      <li key={sa.studentEmail} className="rounded-lg border border-gray-100 bg-gray-50 p-4">
+                      <li key={sa.studentEmail} className="rounded-lg border bg-muted/30 p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex flex-wrap items-center gap-2">
                             {student ? (
@@ -206,34 +203,34 @@ export default function AssignStep() {
                                 onRemove={() => removeStudent(pdf.id, sa.studentEmail)}
                               />
                             ) : (
-                              <span className="text-xs text-gray-500">{sa.studentEmail}</span>
+                              <span className="text-xs text-muted-foreground">{sa.studentEmail}</span>
                             )}
                             {student && (
-                              <span className="text-xs text-gray-400">{sa.studentEmail}</span>
+                              <span className="text-xs text-muted-foreground">{sa.studentEmail}</span>
                             )}
                           </div>
                           {!student && (
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="icon"
                               onClick={() => removeStudent(pdf.id, sa.studentEmail)}
-                              className="flex-shrink-0 rounded p-1 text-gray-400 hover:text-red-600"
                               aria-label="Remove"
+                              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
                             >
-                              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                              </svg>
-                            </button>
+                              <X className="h-4 w-4" />
+                            </Button>
                           )}
                         </div>
-                        <textarea
+                        <Textarea
                           value={sa.note}
                           onChange={(e) => updateNote(pdf.id, sa.studentEmail, e.target.value)}
                           placeholder="Optional note to student…"
                           maxLength={500}
                           rows={2}
-                          className="mt-2.5 w-full resize-none rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 placeholder-gray-400 shadow-sm focus:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                          className="mt-2.5 resize-none"
                         />
-                        <p className="mt-1 text-right text-xs text-gray-400">
+                        <p className="mt-1 text-right text-xs text-muted-foreground">
                           {sa.note.length}/500
                         </p>
                       </li>
@@ -241,32 +238,23 @@ export default function AssignStep() {
                   })}
                 </ul>
               ) : (
-                <p className="py-2 text-center text-sm text-gray-400">
+                <p className="py-2 text-center text-sm text-muted-foreground">
                   No students assigned yet — search above to add.
                 </p>
               )}
-            </div>
-          </section>
+            </CardContent>
+          </Card>
         )
       })}
 
       {/* Footer */}
       <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setStep(1)}
-          className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
-        >
+        <Button type="button" variant="outline" onClick={() => setStep(1)}>
           Back
-        </button>
-        <button
-          type="button"
-          onClick={() => setStep(3)}
-          disabled={!hasAnyAssignment}
-          className="rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-        >
+        </Button>
+        <Button type="button" onClick={() => setStep(3)} disabled={!hasAnyAssignment}>
           Continue
-        </button>
+        </Button>
       </div>
     </div>
   )

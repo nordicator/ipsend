@@ -1,5 +1,9 @@
 'use client'
 
+import { X } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
+
 interface StudentBadgeProps {
   name: string
   email: string
@@ -15,9 +19,10 @@ export default function StudentBadge({
 }: StudentBadgeProps) {
   if (variant === 'compact') {
     return (
-      <span
+      <Badge
         title={email}
-        className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700"
+        variant="secondary"
+        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs"
       >
         {name}
         {onRemove && (
@@ -25,54 +30,39 @@ export default function StudentBadge({
             type="button"
             onClick={onRemove}
             aria-label={`Remove ${name}`}
-            className="ml-0.5 rounded-full p-0.5 text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-600"
+            className={cn(
+              'ml-0.5 rounded-full p-0.5 transition-colors',
+              'text-muted-foreground hover:bg-background/50 hover:text-foreground',
+            )}
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-3 w-3"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                fillRule="evenodd"
-                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                clipRule="evenodd"
-              />
-            </svg>
+            <X className="size-3" aria-hidden="true" />
           </button>
         )}
-      </span>
+      </Badge>
     )
   }
 
   // default variant — shows name + email
   return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-sm text-blue-800">
+    <Badge
+      variant="outline"
+      className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm"
+    >
       <span className="font-medium">{name}</span>
-      <span className="text-blue-500 opacity-75">{email}</span>
+      <span className="text-muted-foreground">{email}</span>
       {onRemove && (
         <button
           type="button"
           onClick={onRemove}
           aria-label={`Remove ${name}`}
-          className="ml-0.5 rounded-full p-0.5 text-blue-400 transition-colors hover:bg-blue-100 hover:text-blue-600"
+          className={cn(
+            'ml-0.5 rounded-full p-0.5 transition-colors',
+            'text-muted-foreground hover:bg-muted hover:text-foreground',
+          )}
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="h-3.5 w-3.5"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path
-              fillRule="evenodd"
-              d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-              clipRule="evenodd"
-            />
-          </svg>
+          <X className="size-3.5" aria-hidden="true" />
         </button>
       )}
-    </span>
+    </Badge>
   )
 }

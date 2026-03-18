@@ -1,24 +1,21 @@
 'use client'
 
-import { useState } from 'react'
 import Script from 'next/script'
+import Link from 'next/link'
 import { AppProvider } from '@/app/lib/state'
 import RosterManager from '@/app/components/RosterManager'
 import EmailSender from '@/app/components/email-sender/EmailSender'
-
-type Tab = 'roster' | 'email'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<Tab>('email')
-
   return (
     <AppProvider>
       <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-gray-50 flex flex-col">
         {/* Header */}
         <header className="bg-white border-b border-gray-200">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between h-16">
+            <div className="flex items-center h-16">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
                   <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -28,37 +25,55 @@ export default function Home() {
                 <span className="text-lg font-semibold text-gray-900">IPSend</span>
               </div>
             </div>
-
-            {/* Tabs */}
-            <div className="flex gap-0 -mb-px">
-              <button
-                onClick={() => setActiveTab('email')}
-                className={`px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === 'email'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                Email Sender
-              </button>
-              <button
-                onClick={() => setActiveTab('roster')}
-                className={`px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === 'roster'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                Roster Manager
-              </button>
-            </div>
           </div>
         </header>
 
         {/* Content */}
-        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {activeTab === 'email' ? <EmailSender /> : <RosterManager />}
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Tabs defaultValue="email" className="w-full">
+            <TabsList variant="line" className="mb-6 w-full justify-start border-b border-gray-200 rounded-none pb-0 h-auto gap-0">
+              <TabsTrigger
+                value="email"
+                className="px-5 py-3 rounded-none text-sm font-medium"
+              >
+                Email Sender
+              </TabsTrigger>
+              <TabsTrigger
+                value="roster"
+                className="px-5 py-3 rounded-none text-sm font-medium"
+              >
+                Roster Manager
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="email">
+              <EmailSender />
+            </TabsContent>
+
+            <TabsContent value="roster">
+              <RosterManager />
+            </TabsContent>
+          </Tabs>
         </main>
+
+        {/* Footer */}
+        <footer className="border-t border-gray-200 bg-white">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-center gap-4">
+            <Link
+              href="/terms"
+              className="text-xs text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              Terms of Service
+            </Link>
+            <span className="text-xs text-gray-300" aria-hidden="true">·</span>
+            <Link
+              href="/privacy"
+              className="text-xs text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              Privacy Policy
+            </Link>
+          </div>
+        </footer>
       </div>
     </AppProvider>
   )
