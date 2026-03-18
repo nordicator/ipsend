@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { getPdf } from '@/app/lib/db'
 import { useAppState } from '@/app/lib/state'
 import type { Assignment, Student } from '@/app/lib/types'
 import { Button } from '@/components/ui/button'
@@ -8,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { FileText, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileText, Loader2, X } from 'lucide-react'
 
 function StudentBadge({
   student,
@@ -75,10 +76,7 @@ function StudentSelector({
         type="text"
         value={query}
         placeholder="Search students by name or email…"
-        onChange={(e) => {
-          setQuery(e.target.value)
-          setOpen(true)
-        }}
+        onChange={(e) => { setQuery(e.target.value); setOpen(true) }}
         onFocus={() => setOpen(true)}
       />
       {open && filtered.length > 0 && (
@@ -88,10 +86,7 @@ function StudentSelector({
               <button
                 type="button"
                 className="flex w-full flex-col px-3 py-2 text-left transition hover:bg-accent"
-                onMouseDown={(e) => {
-                  e.preventDefault()
-                  handleSelect(s)
-                }}
+                onMouseDown={(e) => { e.preventDefault(); handleSelect(s) }}
               >
                 <span className="text-sm font-medium">{s.name}</span>
                 <span className="text-xs text-muted-foreground">{s.email}</span>
@@ -109,15 +104,61 @@ function StudentSelector({
   )
 }
 
+function PdfPreview({ pdfId }: { pdfId: string }) {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const prevUrlRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setBlobUrl(null)
+
+    getPdf(pdfId).then((data) => {
+      if (cancelled || !data) return
+      const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }))
+      // revoke previous blob url
+      if (prevUrlRef.current) URL.revokeObjectURL(prevUrlRef.current)
+      prevUrlRef.current = url
+      setBlobUrl(url)
+      setLoading(false)
+    })
+
+    return () => { cancelled = true }
+  }, [pdfId])
+
+  // revoke on unmount
+  useEffect(() => {
+    return () => { if (prevUrlRef.current) URL.revokeObjectURL(prevUrlRef.current) }
+  }, [])
+
+  if (loading) {
+    return (
+      <div className="flex h-full items-center justify-center bg-muted/30">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  return (
+    <iframe
+      src={blobUrl ?? ''}
+      className="h-full w-full rounded-none border-0"
+      title="PDF preview"
+    />
+  )
+}
+
 export default function AssignStep() {
   const { students, pdfs, assignments, setAssignments, setStep } = useAppState()
+  const [currentIndex, setCurrentIndex] = useState(0)
 
-  const [localAssignments, setLocalAssignments] = useState<Assignment[]>(() => {
-    return pdfs.map((pdf) => {
+  const [localAssignments, setLocalAssignments] = useState<Assignment[]>(() =>
+    pdfs.map((pdf) => {
       const existing = assignments.find((a) => a.pdfId === pdf.id)
       return existing ?? { pdfId: pdf.id, students: [] }
     })
-  })
+  )
 
   useEffect(() => {
     setAssignments(localAssignments)
@@ -128,61 +169,105 @@ export default function AssignStep() {
   }
 
   function updateAssignment(updated: Assignment) {
-    setLocalAssignments((prev) =>
-      prev.map((a) => (a.pdfId === updated.pdfId ? updated : a))
-    )
+    setLocalAssignments((prev) => prev.map((a) => (a.pdfId === updated.pdfId ? updated : a)))
   }
 
   function addStudent(pdfId: string, student: Student) {
     const assignment = getAssignment(pdfId)
     if (assignment.students.some((s) => s.studentEmail === student.email)) return
-    updateAssignment({
-      ...assignment,
-      students: [...assignment.students, { studentEmail: student.email, note: '' }],
-    })
+    updateAssignment({ ...assignment, students: [...assignment.students, { studentEmail: student.email, note: '' }] })
   }
 
   function removeStudent(pdfId: string, email: string) {
     const assignment = getAssignment(pdfId)
-    updateAssignment({
-      ...assignment,
-      students: assignment.students.filter((s) => s.studentEmail !== email),
-    })
+    updateAssignment({ ...assignment, students: assignment.students.filter((s) => s.studentEmail !== email) })
   }
 
   function updateNote(pdfId: string, email: string, note: string) {
     const assignment = getAssignment(pdfId)
-    updateAssignment({
-      ...assignment,
-      students: assignment.students.map((s) =>
-        s.studentEmail === email ? { ...s, note } : s
-      ),
-    })
+    updateAssignment({ ...assignment, students: assignment.students.map((s) => s.studentEmail === email ? { ...s, note } : s) })
   }
 
   const hasAnyAssignment = localAssignments.some((a) => a.students.length > 0)
-
   const studentByEmail = new Map<string, Student>(students.map((s) => [s.email, s]))
 
-  return (
-    <div className="space-y-6">
-      {pdfs.map((pdf) => {
-        const assignment = getAssignment(pdf.id)
-        const assignedEmails = new Set(assignment.students.map((s) => s.studentEmail))
+  const pdf = pdfs[currentIndex]
+  const assignment = pdf ? getAssignment(pdf.id) : null
+  const assignedEmails = new Set(assignment?.students.map((s) => s.studentEmail) ?? [])
 
-        return (
-          <Card key={pdf.id}>
-            <CardHeader className="border-b pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-100">
-                  <FileText className="h-4 w-4 text-red-600" />
-                </div>
-                <CardTitle className="flex-1 truncate text-sm">{pdf.filename}</CardTitle>
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Top nav bar */}
+      <div className="flex items-center gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+          disabled={currentIndex === 0}
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </Button>
+
+        <div className="flex flex-1 items-center gap-2 overflow-hidden">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-red-100">
+            <FileText className="h-3.5 w-3.5 text-red-600" />
+          </div>
+          <span className="truncate text-sm font-medium">{pdf?.filename}</span>
+          <span className="shrink-0 text-xs text-muted-foreground ml-auto">
+            {currentIndex + 1} / {pdfs.length}
+          </span>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={() => setCurrentIndex((i) => Math.min(pdfs.length - 1, i + 1))}
+          disabled={currentIndex === pdfs.length - 1}
+        >
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+      </div>
+
+      {/* Dot indicators */}
+      {pdfs.length > 1 && (
+        <div className="flex justify-center gap-1.5">
+          {pdfs.map((p, i) => {
+            const count = getAssignment(p.id).students.length
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setCurrentIndex(i)}
+                aria-label={p.filename}
+                className={`h-2 w-2 rounded-full transition-colors ${
+                  i === currentIndex ? 'bg-primary' : count > 0 ? 'bg-primary/40' : 'bg-muted-foreground/30'
+                }`}
+              />
+            )
+          })}
+        </div>
+      )}
+
+      {/* Stacked view: PDF on top, panel below */}
+      {pdf && assignment && (
+        <div className="flex flex-col gap-4">
+          {/* PDF Preview */}
+          <div className="overflow-hidden rounded-lg border border-border bg-muted/20 h-[75vh] min-h-[500px]">
+            <PdfPreview key={pdf.id} pdfId={pdf.id} />
+          </div>
+
+          {/* Assign panel */}
+          <Card className="flex flex-col overflow-hidden">
+            <CardHeader className="border-b pb-4 shrink-0">
+              <div className="flex items-center justify-between gap-3">
+                <CardTitle className="text-sm">Assign students</CardTitle>
                 <Badge variant="secondary">{assignment.students.length} assigned</Badge>
               </div>
             </CardHeader>
 
-            <CardContent className="space-y-4 pt-4">
+            <CardContent className="flex flex-col gap-4 pt-4">
               <StudentSelector
                 students={students}
                 assignedEmails={assignedEmails}
@@ -244,8 +329,8 @@ export default function AssignStep() {
               )}
             </CardContent>
           </Card>
-        )
-      })}
+        </div>
+      )}
 
       {/* Footer */}
       <div className="flex items-center justify-between">
