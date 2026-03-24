@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useAppState } from '@/app/lib/state'
 import { parseStudentCsv } from '@/app/lib/csv'
 import { savePdf, deletePdf } from '@/app/lib/db'
@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
-import { Upload, FileText, X, CheckCircle2, AlertCircle } from 'lucide-react'
+import FileDropzone from '@/app/components/ui/FileDropzone'
+import { FileText, X, CheckCircle2, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react'
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -22,36 +23,27 @@ export default function UploadStep() {
 
   const [csvError, setCsvError] = useState<string | null>(null)
   const [pdfError, setPdfError] = useState<string | null>(null)
-  const [csvLoading, setCsvLoading] = useState(false)
-  const [pdfLoading, setPdfLoading] = useState(false)
+  const [showStudentPreview, setShowStudentPreview] = useState(false)
 
-  const csvInputRef = useRef<HTMLInputElement>(null)
-  const pdfInputRef = useRef<HTMLInputElement>(null)
-
-  async function handleCsvChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
+  async function handleCsvFiles(files: File[]) {
+    const file = files.find((f) => f.name.toLowerCase().endsWith('.csv'))
+    if (!file) { setCsvError('Please provide a CSV file.'); return }
     setCsvError(null)
-    setCsvLoading(true)
     try {
       const parsed = await parseStudentCsv(file)
       setStudents(parsed)
     } catch (err) {
       setCsvError(err instanceof Error ? err.message : 'Failed to parse CSV.')
-    } finally {
-      setCsvLoading(false)
-      if (csvInputRef.current) csvInputRef.current.value = ''
     }
   }
 
-  async function handlePdfChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? [])
-    if (files.length === 0) return
+  async function handlePdfFiles(files: File[]) {
+    const pdfFiles = files.filter((f) => f.name.toLowerCase().endsWith('.pdf'))
+    if (pdfFiles.length === 0) { setPdfError('Please provide PDF files.'); return }
     setPdfError(null)
-    setPdfLoading(true)
     try {
       const newPdfs: PdfFile[] = []
-      for (const file of files) {
+      for (const file of pdfFiles) {
         const id = crypto.randomUUID()
         const buffer = await file.arrayBuffer()
         await savePdf(id, file.name, file.size, buffer)
@@ -60,9 +52,6 @@ export default function UploadStep() {
       setPdfs([...pdfs, ...newPdfs])
     } catch (err) {
       setPdfError(err instanceof Error ? err.message : 'Failed to upload PDFs.')
-    } finally {
-      setPdfLoading(false)
-      if (pdfInputRef.current) pdfInputRef.current.value = ''
     }
   }
 
@@ -86,21 +75,11 @@ export default function UploadStep() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 bg-muted/30 px-6 py-8 transition hover:border-primary/50 hover:bg-primary/5">
-            <Upload className="mb-2 h-8 w-8 text-muted-foreground" />
-            <span className="text-sm font-medium text-muted-foreground">
-              {csvLoading ? 'Parsing…' : 'Click to upload CSV'}
-            </span>
-            <span className="mt-1 text-xs text-muted-foreground/70">or drag and drop</span>
-            <input
-              ref={csvInputRef}
-              type="file"
-              accept=".csv"
-              className="sr-only"
-              onChange={handleCsvChange}
-              disabled={csvLoading}
-            />
-          </label>
+          <FileDropzone
+            accept=".csv"
+            onFiles={handleCsvFiles}
+            label="Drop CSV here or click to browse"
+          />
 
           {csvError && (
             <Alert variant="destructive">
@@ -110,11 +89,36 @@ export default function UploadStep() {
           )}
 
           {students.length > 0 && !csvError && (
-            <div className="flex items-center gap-2 rounded-lg bg-green-50 px-4 py-2.5">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" />
-              <p className="text-sm font-medium text-green-700">
-                {students.length} student{students.length !== 1 ? 's' : ''} loaded
-              </p>
+            <div className="rounded-lg bg-green-50 px-4 py-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" />
+                  <p className="text-sm font-medium text-green-700">
+                    {students.length} student{students.length !== 1 ? 's' : ''} loaded
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowStudentPreview((v) => !v)}
+                  className="flex items-center gap-1 text-xs font-medium text-green-700 hover:text-green-900"
+                >
+                  {showStudentPreview ? (
+                    <>Hide <ChevronUp className="h-3.5 w-3.5" /></>
+                  ) : (
+                    <>Preview <ChevronDown className="h-3.5 w-3.5" /></>
+                  )}
+                </button>
+              </div>
+              {showStudentPreview && (
+                <ul className="mt-3 max-h-48 divide-y divide-green-200 overflow-y-auto rounded-md border border-green-200 bg-white text-sm">
+                  {students.map((s) => (
+                    <li key={s.email} className="flex items-center justify-between px-3 py-1.5">
+                      <span className="font-medium text-gray-800">{s.name}</span>
+                      <span className="ml-4 text-gray-500">{s.email}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </CardContent>
@@ -136,22 +140,12 @@ export default function UploadStep() {
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 bg-muted/30 px-6 py-8 transition hover:border-primary/50 hover:bg-primary/5">
-            <FileText className="mb-2 h-8 w-8 text-muted-foreground" />
-            <span className="text-sm font-medium text-muted-foreground">
-              {pdfLoading ? 'Uploading…' : 'Click to upload PDFs'}
-            </span>
-            <span className="mt-1 text-xs text-muted-foreground/70">Multiple files allowed</span>
-            <input
-              ref={pdfInputRef}
-              type="file"
-              accept=".pdf"
-              multiple
-              className="sr-only"
-              onChange={handlePdfChange}
-              disabled={pdfLoading}
-            />
-          </label>
+          <FileDropzone
+            accept=".pdf"
+            multiple
+            onFiles={handlePdfFiles}
+            label="Drop PDFs here or click to browse"
+          />
 
           {pdfError && (
             <Alert variant="destructive">

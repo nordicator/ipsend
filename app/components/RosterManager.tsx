@@ -1,7 +1,7 @@
 'use client'
 
-import { useRef, useState, type FormEvent } from 'react'
-import { Upload, Download, Trash2, Plus, X, Users } from 'lucide-react'
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Download, Trash2, Plus, X, Users, Pencil, Check } from 'lucide-react'
 import { parseStudentCsv, generateRosterCsv, getRosterFilename } from '../lib/csv'
 import { useAppState } from '../lib/state'
 import type { Student } from '../lib/types'
@@ -64,6 +64,12 @@ export default function RosterManager() {
   const [importError, setImportError] = useState('')
   const [importCount, setImportCount] = useState<number | null>(null)
 
+  // Inline edit state
+  const [editingEmail, setEditingEmail] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editEmailVal, setEditEmailVal] = useState('')
+  const [editError, setEditError] = useState('')
+
   // Confirm-clear dialog
   const [showClearConfirm, setShowClearConfirm] = useState(false)
 
@@ -111,6 +117,41 @@ export default function RosterManager() {
   }
 
   // ------------------------------------------------------------------
+  // Inline edit
+  // ------------------------------------------------------------------
+  function startEdit(student: Student) {
+    setEditingEmail(student.email)
+    setEditName(student.name)
+    setEditEmailVal(student.email)
+    setEditError('')
+  }
+
+  function commitEdit() {
+    if (!editingEmail) return
+    const name = editName.trim()
+    const email = editEmailVal.trim().toLowerCase()
+    if (!name) { setEditError('Name is required.'); return }
+    if (!email || !isValidEmail(email)) { setEditError('Valid email required.'); return }
+    if (email !== editingEmail && rosterStudents.some((s) => s.email === email)) {
+      setEditError('A student with this email already exists.')
+      return
+    }
+    setRosterStudents(rosterStudents.map((s) => s.email === editingEmail ? { name, email } : s))
+    setEditingEmail(null)
+    setEditError('')
+  }
+
+  function cancelEdit() {
+    setEditingEmail(null)
+    setEditError('')
+  }
+
+  function handleEditKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Enter') { e.preventDefault(); commitEdit() }
+    if (e.key === 'Escape') cancelEdit()
+  }
+
+  // ------------------------------------------------------------------
   // Import CSV
   // ------------------------------------------------------------------
   async function handleImportFiles(files: File[]) {
@@ -123,6 +164,18 @@ export default function RosterManager() {
     if (!csvFile) {
       setImportError('Please select a CSV file.')
       return
+    }
+
+    // Autofill class info from filename pattern: {ClassCode}_{Year}_{Period}.csv
+    const baseName = csvFile.name.replace(/\.csv$/i, '')
+    const parts = baseName.split('_')
+    if (parts.length >= 3) {
+      const period = parts[parts.length - 1]
+      const year = parts[parts.length - 2]
+      const classCode = parts.slice(0, parts.length - 2).join('_')
+      if (classCode && year && period) {
+        setRosterMeta({ classCode, year, period })
+      }
     }
 
     try {
@@ -296,28 +349,97 @@ export default function RosterManager() {
                   <TableHead className="px-4 text-xs font-semibold uppercase tracking-wide">
                     Email
                   </TableHead>
-                  <TableHead className="w-12 px-4" />
+                  <TableHead className="w-20 px-4" />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rosterStudents.map((student) => (
-                  <TableRow key={student.email}>
-                    <TableCell className="px-4 font-medium">{student.name}</TableCell>
-                    <TableCell className="px-4 text-muted-foreground">{student.email}</TableCell>
-                    <TableCell className="px-4 text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => handleRemove(student.email)}
-                        aria-label={`Remove ${student.name}`}
-                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                      >
-                        <X className="size-4" aria-hidden="true" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {rosterStudents.map((student) => {
+                  const isEditing = editingEmail === student.email
+                  return (
+                    <TableRow key={student.email}>
+                      <TableCell className="px-4">
+                        {isEditing ? (
+                          <Input
+                            autoFocus
+                            value={editName}
+                            onChange={(e) => { setEditName(e.target.value); setEditError('') }}
+                            onKeyDown={handleEditKeyDown}
+                            className="h-7 text-sm"
+                          />
+                        ) : (
+                          <span className="font-medium">{student.name}</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="px-4">
+                        {isEditing ? (
+                          <div className="space-y-1">
+                            <Input
+                              type="email"
+                              value={editEmailVal}
+                              onChange={(e) => { setEditEmailVal(e.target.value); setEditError('') }}
+                              onKeyDown={handleEditKeyDown}
+                              className="h-7 text-sm"
+                            />
+                            {editError && (
+                              <p className="text-xs text-destructive">{editError}</p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">{student.email}</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="px-4 text-right">
+                        {isEditing ? (
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              onClick={commitEdit}
+                              aria-label="Save changes"
+                              className="text-green-600 hover:bg-green-50 hover:text-green-700 dark:hover:bg-green-950"
+                            >
+                              <Check className="size-4" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              onClick={cancelEdit}
+                              aria-label="Cancel edit"
+                              className="text-muted-foreground hover:bg-muted"
+                            >
+                              <X className="size-4" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              onClick={() => startEdit(student)}
+                              aria-label={`Edit ${student.name}`}
+                              className="text-muted-foreground hover:bg-muted"
+                            >
+                              <Pencil className="size-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              onClick={() => handleRemove(student.email)}
+                              aria-label={`Remove ${student.name}`}
+                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            >
+                              <X className="size-4" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           )}

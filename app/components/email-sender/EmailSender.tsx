@@ -55,8 +55,8 @@ export default function EmailSender() {
       )}
 
       {/* Step indicator */}
-      <nav aria-label="Progress">
-        <ol className="flex items-center">
+      <nav aria-label="Progress" className="flex justify-center">
+        <ol className="flex w-80 items-center">
           {STEPS.map((s, i) => {
             const isCompleted = step > s.number
             const isCurrent = step === s.number
