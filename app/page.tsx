@@ -15,7 +15,7 @@ export default function Home() {
         {/* Header */}
         <header className="bg-white border-b border-gray-200">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center h-16">
+            <div className="flex items-center justify-between h-16">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
                   <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -24,6 +24,14 @@ export default function Home() {
                 </div>
                 <span className="text-lg font-semibold text-gray-900">IPSend</span>
               </div>
+              <a
+                href="https://ayaansajjad.ca"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-gray-400 hover:text-gray-700 transition-colors"
+              >
+                Created by Ayaan Sajjad
+              </a>
             </div>
           </div>
         </header>
